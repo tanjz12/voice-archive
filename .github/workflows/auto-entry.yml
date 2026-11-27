@@ -1,0 +1,131 @@
+name: Auto-Create Recording Entry
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/audio/**'
+
+permissions:
+  contents: write
+
+jobs:
+  create-entry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Generate Markdown files for new audio
+        run: |
+          mkdir -p src/recordings
+          TODAY=$(date -u +"%Y-%m-%d")
+
+          git diff --name-status HEAD~1 HEAD -- 'src/audio/*' | grep '^A' | cut -f2- | while IFS= read -r filepath; do
+            filename=$(basename "$filepath")
+            ext="${filename##*.}"
+            ext_lower=$(echo "$ext" | tr '[:upper:]' '[:lower:]')
+
+            case "$ext_lower" in
+              mp3|m4a|wav|ogg|aac|flac|opus) ;;
+              *) continue ;;
+            esac
+
+            base="${filename%.*}"
+            slug=$(echo "$base" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')
+            [ -z "$slug" ] && slug="recording-$(date +%s)"
+            default_title=$(echo "$base" | sed -E 's/[-_]+/ /g')
+
+            md_file="src/recordings/${TODAY}-${slug}.md"
+            sidecar_txt="src/audio/${base}.txt"
+            sidecar_md="src/audio/${base}.md"
+
+            title="$default_title"
+            variant="Cantonese (粵語)"
+            lang="yue-Hant"
+            section="Chu Ci (楚辭)"
+            tags_yaml='["cantonese", "recitation"]'
+            source_url="https://ctext.org/chu-ci"
+            body_text="<!-- Paste classical Chinese text here -->"
+
+            sidecar=""
+            [ -f "$sidecar_txt" ] && sidecar="$sidecar_txt"
+            [ -z "$sidecar" ] && [ -f "$sidecar_md" ] && sidecar="$sidecar_md"
+
+            if [ -n "$sidecar" ]; then
+              if grep -q '^---$' "$sidecar"; then
+                header_part=$(awk '/^---$/{i++; next} i==1' "$sidecar")
+                body_part=$(awk '/^---$/{i++; next} i>=2' "$sidecar")
+
+                parsed_title=$(printf '%s\n' "$header_part" | sed -n 's/^[Tt]itle:[[:space:]]*//p' | head -n1)
+                parsed_variant=$(printf '%s\n' "$header_part" | sed -n 's/^[Vv]ariant:[[:space:]]*//p' | head -n1)
+                parsed_lang=$(printf '%s\n' "$header_part" | sed -n 's/^[Ll]ang:[[:space:]]*//p' | head -n1)
+                parsed_section=$(printf '%s\n' "$header_part" | sed -n 's/^[Ss]ection:[[:space:]]*//p' | head -n1)
+                parsed_tags=$(printf '%s\n' "$header_part" | sed -n 's/^[Tt]ags:[[:space:]]*//p' | head -n1)
+                parsed_source=$(printf '%s\n' "$header_part" | sed -n 's/^[Ss]ource_url:[[:space:]]*//p' | head -n1)
+
+                [ -n "$parsed_title" ] && title="$parsed_title"
+                [ -n "$parsed_variant" ] && variant="$parsed_variant"
+                [ -n "$parsed_lang" ] && lang="$parsed_lang"
+                [ -n "$parsed_section" ] && section="$parsed_section"
+                [ -n "$parsed_source" ] && source_url="$parsed_source"
+                if [ -n "$parsed_tags" ]; then
+                  tags_yaml=$(printf '%s' "$parsed_tags" | awk -F',' '{
+                    out = "["
+                    for (i = 1; i <= NF; i++) {
+                      gsub(/^[[:space:]]+|[[:space:]]+$/, "", $i)
+                      if ($i != "") {
+                        if (length(out) > 1) out = out ", "
+                        out = out "\"" $i "\""
+                      }
+                    }
+                    out = out "]"
+                    print out
+                  }')
+                fi
+                [ -n "$(printf '%s' "$body_part" | tr -d '[:space:]')" ] && body_text="$body_part"
+              else
+                if [ -n "$(cat "$sidecar" | tr -d '[:space:]')" ]; then
+                  body_text=$(cat "$sidecar")
+                fi
+              fi
+            fi
+
+            if [ ! -f "$md_file" ]; then
+              cat <<EOF > "$md_file"
+          ---
+          title: "${title}"
+          date: ${TODAY}
+          audio: "/audio/${filename}"
+          variant: "${variant}"
+          lang: "${lang}"
+          section: "${section}"
+          tags: ${tags_yaml}
+          source_url: "${source_url}"
+          ---
+
+          ## Original Text (原文)
+
+          ${body_text}
+
+          > **Source:** *Chu Ci* (《楚辭》), text via [Chinese Text Project (\`ctext.org\`)](${source_url}).
+
+          ## Notes
+
+          <!-- Add notes, pronunciation details, or context here -->
+          EOF
+              echo "Created $md_file"
+            fi
+          done
+
+      - name: Commit generated Markdown entries
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/recordings/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: auto-create recording page(s)"
+            git push
+          fi

@@ -1,0 +1,81 @@
+---
+layout: base.njk
+title: Voice Recordings Catalog
+---
+<h1>Voice Recordings Catalog</h1>
+
+<div style="display:flex; gap:0.75rem; flex-wrap:wrap; margin-bottom:1rem;">
+  <input id="searchBox" type="search" placeholder="Search title, Chinese text, or notes..." style="flex:1; min-width:220px; padding:0.5rem; font-size:1rem;" />
+  <select id="sectionFilter" style="padding:0.5rem; font-size:1rem;">
+    <option value="">All Sections</option>
+  </select>
+</div>
+
+<div id="tagBar" style="margin-bottom:1.25rem;"></div>
+<ul id="results" style="list-style:none; padding:0;"></ul>
+
+<script>
+(async function () {
+  const res = await fetch("{{ '/search.json' | url }}");
+  const items = await res.json();
+
+  const searchBox = document.getElementById("searchBox");
+  const sectionFilter = document.getElementById("sectionFilter");
+  const tagBar = document.getElementById("tagBar");
+  const results = document.getElementById("results");
+
+  let activeTag = "";
+
+  const sections = [...new Set(items.map(i => i.section))].sort();
+  sections.forEach(sec => {
+    const opt = document.createElement("option");
+    opt.value = sec;
+    opt.textContent = sec;
+    sectionFilter.appendChild(opt);
+  });
+
+  const tags = [...new Set(items.flatMap(i => i.tags))].sort();
+  tags.forEach(tag => {
+    const btn = document.createElement("button");
+    btn.textContent = `#${tag}`;
+    btn.style.cssText = "margin:0.2rem; padding:0.25rem 0.6rem; border:1px solid #d0d7de; border-radius:999px; background:#fff; cursor:pointer;";
+    btn.onclick = () => {
+      activeTag = activeTag === tag ? "" : tag;
+      [...tagBar.children].forEach(b => b.style.background = "#fff");
+      if (activeTag) btn.style.background = "#ddf4ff";
+      render();
+    };
+    tagBar.appendChild(btn);
+  });
+
+  function render() {
+    const q = searchBox.value.trim().toLowerCase();
+    const sec = sectionFilter.value;
+
+    const filtered = items.filter(item => {
+      const matchesSection = !sec || item.section === sec;
+      const matchesTag = !activeTag || item.tags.includes(activeTag);
+      const matchesQuery = !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.text.toLowerCase().includes(q) ||
+        item.tags.some(t => t.toLowerCase().includes(q));
+      return matchesSection && matchesTag && matchesQuery;
+    });
+
+    results.innerHTML = filtered.length
+      ? filtered.map(item => `
+          <li style="border-bottom:1px solid #eee; padding:0.9rem 0;">
+            <a href="${item.url}" style="font-size:1.15rem; font-weight:600; text-decoration:none; color:#0969da;">${item.title}</a>
+            <div class="meta">
+              ${item.date} · <span class="badge section-pill">${item.section}</span>
+              ${item.tags.map(t => `<span class="badge">#${t}</span>`).join("")}
+            </div>
+          </li>`).join("")
+      : "<li>No matching recordings found.</li>";
+  }
+
+  searchBox.addEventListener("input", render);
+  sectionFilter.addEventListener("change", render);
+  render();
+})();
+</script>

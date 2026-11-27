@@ -1,0 +1,36 @@
+---
+layout: base.njk
+---
+<article>
+  <h1>{{ title }}</h1>
+  <p class="meta">
+    Uploaded: {{ date | isoDate }} ·
+    {% if variant %}<span class="badge variant-pill">{{ variant }}</span>{% endif %}
+    <span class="badge section-pill">{{ section }}</span>
+    {% for tag in tags %}
+      <span class="badge">#{{ tag }}</span>
+    {% endfor %}
+  </p>
+
+  {% if audio %}
+    <audio controls preload="metadata" src="{{ audio | url }}"></audio>
+  {% endif %}
+
+  <div class="content">
+    {{ content | safe }}
+  </div>
+</article>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "AudioObject",
+  "name": {{ title | dump | safe }},
+  "description": {{ (description or (title + " — " + (variant or "Chinese") + " voice recording in " + (section or "Archive"))) | dump | safe }},
+  "datePublished": "{{ date | isoDate }}",
+  "inLanguage": {{ (lang or "yue-Hant") | dump | safe }},
+  {% if audio %}"contentUrl": {{ (site.url + (audio | url)) | dump | safe }},{% endif %}
+  "genre": {{ (section or "Voice Recording") | dump | safe }},
+  "keywords": {{ (tags or []) | join(", ") | dump | safe }}
+}
+</script>

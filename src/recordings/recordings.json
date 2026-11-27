@@ -1,0 +1,4 @@
+{
+  "layout": "recording.njk",
+  "permalink": "/recordings/{{ page.fileSlug }}/"
+}

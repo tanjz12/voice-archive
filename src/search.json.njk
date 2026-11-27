@@ -1,0 +1,16 @@
+---
+permalink: /search.json
+eleventyExcludeFromCollections: true
+---
+[
+{%- for item in collections.recordings %}
+  {
+    "title": {{ item.data.title | dump | safe }},
+    "url": {{ item.url | url | dump | safe }},
+    "date": "{{ item.date | isoDate }}",
+    "section": {{ (item.data.section or "General") | dump | safe }},
+    "tags": {{ (item.data.tags or []) | dump | safe }},
+    "text": {{ item.templateContent | striptags | dump | safe }}
+  }{% if not loop.last %},{% endif %}
+{%- endfor %}
+]

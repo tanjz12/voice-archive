@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="{{ lang or 'zh-Hant' }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ title or "Chinese Voice Recordings Archive" }}</title>
+  <meta name="description" content="{{ description or (title + ' — ' + (variant or 'Chinese') + ' voice recording and classical text.') }}" />
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; line-height: 1.7; color: #1f2328; }
+    header { border-bottom: 1px solid #d0d7de; padding-bottom: 1rem; margin-bottom: 1.5rem; }
+    nav a { text-decoration: none; color: #0969da; font-weight: 600; }
+    .meta { color: #57606a; font-size: 0.9rem; }
+    .badge { display: inline-block; background: #ddf4ff; color: #0969da; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.8rem; margin-right: 0.35rem; }
+    .section-pill { background: #fbefff; color: #8250df; }
+    .variant-pill { background: #dafbe1; color: #116329; }
+    audio { width: 100%; margin: 1rem 0; }
+    blockquote { border-left: 3px solid #d0d7de; margin: 1rem 0; padding-left: 1rem; color: #57606a; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <nav><a href="{{ '/' | url }}">← Voice Catalog</a></nav>
+  </header>
+  <main>{{ content | safe }}</main>
+</body>
+</html>
